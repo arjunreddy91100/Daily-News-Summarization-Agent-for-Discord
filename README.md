@@ -1,82 +1,59 @@
-# Daily-News-Summarization-Agent-for-Discord
-This agent delivers a curated, AI-summarized news digest to a Discord channel every morning at 10 AM. It automates the whole process—fetching top headlines from trusted sources, summarizing with AI, and sending the result straight to your community
+# Daily News Summarization Agent for Discord
 
-**💡 Why This Agent?**
-Traditional news delivery (RSS feeds, scraping) often faces authorization issues and breaks due to changing source rules.
-AI-powered workflows solve these problems by leveraging public news APIs and advanced language models for readable, useful news digests.
+An n8n workflow that delivers an AI-summarized news digest to a Discord channel every morning. It fetches the day's top headlines, summarizes them with an LLM and posts the result to your community, with no manual steps.
 
-**🏗️ Architecture & How It Works**
-n8n Workflow Orchestration: All logic flows are built in n8n.
+![The workflow in the n8n editor](Workflow-4.png)
 
-NewsAPI as Source: Uses NewsAPI for reliable and global daily headlines.
+## How it works
 
-AI Summarization: Headlines are summarized via OpenAI GPT-4 (can use other LLMs).
+```
+Schedule Trigger  →  Fetch headlines (NewsAPI)  →  Summarize (OpenAI GPT-4.1 mini)  →  Post to Discord (webhook)
+```
 
-Discord Delivery: A Discord channel receives the digest message via webhook.
+| Step | n8n node | What it does |
+| --- | --- | --- |
+| 1 | Schedule Trigger | Fires once a day at 9:59 AM |
+| 2 | HTTP Request | `GET https://newsapi.org/v2/top-headlines?language=en` with your API key |
+| 3 | Summarize Headlines + OpenAI Chat Model | Joins the headline titles and asks the model for a short morning digest |
+| 4 | HTTP Request1 | `POST`s the digest to a Discord channel webhook |
 
-Trigger: Daily at 10 AM using n8n's Schedule Trigger node.
+The model is `gpt-4.1-mini`, but any chat model n8n supports works.
 
-**Workflow Steps**
-Schedule Trigger: Fires every day at 10 AM.
+## Why I built it this way
 
-Fetch Headlines: HTTP Request to NewsAPI with the required API key.
+- **A public API over RSS feeds.** RSS sources were often restricted or broke without notice. NewsAPI needs only an API key and is well documented.
+- **Summaries, not raw headlines.** A list of headlines feels fragmented; a short summary gives context.
+- **Discord for delivery.** Webhooks are simple and reliable, and it's where the community already is.
+- **No database.** Nothing needs history yet, so there's nothing to store.
 
-AI Summarize Headlines: Passes all headlines to the LLM agent with a concise morning-digest prompt.
+## Problems I hit
 
-Send to Discord: Posts summary to a Discord channel using HTTP (webhook).
+1. **401 errors from RSS sources.** Many feeds are restricted or poorly maintained. Fixed by switching to NewsAPI.
+2. **Data mapping errors.** A `.flatMap` failed because the response shape didn't match. Mapping the headlines with `.map` and checking the array exists fixed it.
+3. **Unreliable LLM output.** Readable summaries took prompt tuning and checking which output key the summary came back under (`text`).
+4. **Discord formatting.** The webhook body has to reference the AI output key correctly: `{ "content": $json.text }`.
 
-**🧠 Design Decisions & Rationale**
-Public API over RSS Feeds: RSS feeds often require special authentication or break without notice. NewsAPI offers a stable, well-documented alternative.
+## Run your own
 
-AI Summarization for User Value: Raw headlines feel fragmented; summarization provides context and engagement.
+1. **Get a NewsAPI key** at [newsapi.org](https://newsapi.org/register).
+2. **Create a Discord webhook:** channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL.
+3. **Import the workflow:** in n8n, *Workflows → Import from File* and pick [`daily-news-workflow.json`](daily-news-workflow.json).
+4. **Fill in the placeholders:**
+   - *HTTP Request* node: replace `YOUR_NEWSAPI_KEY` in the `X-Api-Key` header.
+   - *HTTP Request1* node: replace the URL with your webhook URL.
+   - *OpenAI Chat Model* node: pick or create your OpenAI credential.
+5. **Test it:** click *Execute workflow* once and check the Discord channel.
+6. **Go live:** switch the workflow to *Active*.
 
-Discord for Delivery: Discord is widely used by communities and teams—webhook integration is easy and reliable.
+## Keeping keys out of the export
 
-No Database Needed: Simplicity—no historical backend unless business needs evolve.
+The exported file contains placeholders only. n8n saves header values and URLs inside the workflow, so they end up in any export. Before exporting or committing your own copy, either:
 
-**⚡ Problems Faced & Solutions**
-1. RSS Authorization/401 Errors
+- store the NewsAPI key as an n8n **Header Auth** credential and the webhook URL as a credential or variable, so they never appear in the workflow JSON, or
+- replace them with placeholders, as in this file.
 
-Many RSS sources are restricted or poorly maintained.
+## Ideas for next
 
-Solved: Switched to NewsAPI, which only requires an API key and offers public endpoints.
-
-2. Data Mapping Errors
-
-Initial attempts to use .flatMap failed because the data structure did not match.
-
-Solved: Carefully mapped the headlines using .map, robustly checked that the array existed.
-
-3. AI Prompt and Output Wrangling
-
-Getting readable summaries out of the LLM took prompt tuning and checking output structure.
-
-Solved: Used tested template and checked output key (text or similar).
-
-4. Discord Integration
-
-Ensured the right content format and referenced the AI summary output key properly.
-
-**🎉 What I Achieved**
-Fully automated news agent: No manual feed checks, no broken sources.
-
-Friendly morning news delivered to Discord daily.
-
-High reliability, modular design. Easily extendable for new channels or data sources.
-
-Fast response: Workflow runs in seconds and is simple to maintain.
-
-**📦 How To Use**
-Get your NewsAPI API Key: Sign up here.
-
-Set up your Discord channel: Create a webhook and paste its URL into n8n.
-
-Configure n8n workflow:
-
-Paste your NewsAPI key and Discord webhook in the workflow nodes.
-
-Use the provided prompt and mapping to pass headlines to OpenAI (or your chosen LLM).
-
-Test And Go Live: Run the workflow once manually and check your Discord channel.
-
-
+- Group headlines by topic before summarizing
+- Add a second source and remove duplicate stories
+- Post a weekly roundup alongside the daily digest

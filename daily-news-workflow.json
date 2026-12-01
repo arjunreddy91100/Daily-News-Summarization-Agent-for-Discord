@@ -1,5 +1,5 @@
 {
-  "name": "My workflow 4",
+  "name": "Daily News Digest to Discord",
   "nodes": [
     {
       "parameters": {
@@ -29,7 +29,7 @@
           "parameters": [
             {
               "name": "X-Api-Key",
-              "value": "6bce66395c184018baa9503b13d5a48c"
+              "value": "YOUR_NEWSAPI_KEY"
             }
           ]
         },
@@ -73,7 +73,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://discord.com/api/webhooks/1440719112325038193/1Ohd5iFrIAIKNPEefeEFKKmgZkKhR0gGsP5J-Fl6AcCCo4PVIQj1m8wHaXWeWsIYC5P7",
+        "url": "https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { \"content\": $json.text } }}",
@@ -119,7 +119,13 @@
     },
     "HTTP Request": {
       "main": [
-        []
+        [
+          {
+            "node": "Summarize Headlines",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "OpenAI Chat Model": {
